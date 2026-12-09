@@ -1,12 +1,13 @@
 #!/data/data/com.termux/files/usr/bin/sh
-# Copy the SSH host lists kit exports to the synced profile into ~/.ssh
-# whenever they change. ~/.ssh/config runs this before including them, from
-# Termux and from the Emacs APK alike, so it must stay fast and quiet.
+# Copy the SSH host lists and fleet known hosts that kit exports to the synced
+# profile into ~/.ssh whenever they change. ~/.ssh/config runs this before
+# including them, from Termux and from the Emacs APK alike, so it must stay
+# fast and quiet.
 
 from=/storage/emulated/0/jon/profile/apps/ssh
 to=/data/data/com.termux/files/home/.ssh
 
-for name in hosts.conf config.local; do
+for name in hosts.conf config.local ssh_known_hosts; do
   src=$from/$name
   dest=$to/$name
   # The copy keeps the synced file's time, so any difference means a change.

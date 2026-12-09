@@ -330,6 +330,7 @@ Include /data/data/com.termux/files/home/.ssh/config.local
 Include /data/data/com.termux/files/home/.ssh/hosts.conf
 
 Host *
+  GlobalKnownHostsFile /data/data/com.termux/files/home/.ssh/ssh_known_hosts
   IdentityAgent /data/data/com.termux/files/usr/var/run/ssh-agent.socket
   AddKeysToAgent 1h
   StrictHostKeyChecking accept-new
@@ -343,11 +344,18 @@ The defaults come last because ssh keeps the first value it reads.
 The Host blocks come from the NixOS flake. On kit, Home Manager's
 `programs.ssh.exportHosts` writes the flake's generated Host blocks, without
 its `Host *` defaults, to `~/profile/apps/ssh/hosts.conf`, and copies kit's
-private `~/.ssh/config.local` beside it. Syncthing carries both to
+private `~/.ssh/config.local` and its system known hosts,
+`/etc/ssh/ssh_known_hosts`, beside it. Syncthing carries them to
 `/storage/emulated/0/jon/profile/apps/ssh`. ssh refuses to include files from
 shared storage, so `ssh-hosts` copies them into `~/.ssh` with mode 600 whenever
 they change, before every connection. Change hosts in the flake or in kit's
 `config.local`, not on the phone.
+
+Fleet host blocks set `UserKnownHostsFile none`, so a key saved in
+`~/.ssh/known_hosts` cannot go stale when the flake rotates a host key. Termux
+trusts those hosts only through the copied `~/.ssh/ssh_known_hosts`, which the
+`Host *` defaults name as `GlobalKnownHostsFile`. Without that copy, every
+fleet host fails with "Host key verification failed."
 
 `ssh-unlock` runs before every connection too: it returns at once when the
 agent has the key and asks for a fingerprint when it does not, so `ssh kit`,

@@ -11,7 +11,10 @@ Include /data/data/com.termux/files/home/.ssh/config.local
 Include /data/data/com.termux/files/home/.ssh/hosts.conf
 
 # Defaults go last, because ssh keeps the first value it reads.
+# Fleet host blocks set UserKnownHostsFile none, so their keys are trusted
+# only through kit's system known hosts, which ssh-hosts copies here.
 Host *
+  GlobalKnownHostsFile /data/data/com.termux/files/home/.ssh/ssh_known_hosts
   IdentityAgent /data/data/com.termux/files/usr/var/run/ssh-agent.socket
   AddKeysToAgent 1h
   StrictHostKeyChecking accept-new
