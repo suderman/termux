@@ -16,6 +16,13 @@ Include /data/data/com.termux/files/home/.ssh/hosts.conf
 Host *
   GlobalKnownHostsFile /data/data/com.termux/files/home/.ssh/ssh_known_hosts
   IdentityAgent /data/data/com.termux/files/usr/var/run/ssh-agent.socket
+  # The derived keys, as on kit. id_rsa serves hosts in config.local, and
+  # id_ed25519 is the retired index 1 key, kept until every host drops it.
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_primary
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_legacy
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_ecdsa
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_rsa
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_ed25519
   AddKeysToAgent 1h
   StrictHostKeyChecking accept-new
   LogLevel ERROR

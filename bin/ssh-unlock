@@ -1,10 +1,11 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
 
-# Unlock ~/.ssh/id_ed25519 into ssh-agent for an hour with a fingerprint.
+# Unlock the derived keys ~/.ssh/id_primary, id_legacy and id_ecdsa into
+# ssh-agent for an hour with a fingerprint. They share one passphrase.
 #
-#   ssh-unlock init        store the key's passphrase, encrypted by a keystore key
-#   ssh-unlock [CMD ...]   add the key unless the agent has it, then run CMD
+#   ssh-unlock init        store the keys' passphrase, encrypted by a keystore key
+#   ssh-unlock [CMD ...]   add the keys unless the agent has them, then run CMD
 #
 # The passphrase is encrypted with a secret only the hardware keystore key
 # "ssh-unlock" can produce, so the stored copy is useless off this phone.
@@ -20,8 +21,11 @@ fi
 # their own HOME and no PREFIX.
 termux=/data/data/com.termux/files
 alias=ssh-unlock
-key=$termux/home/.ssh/id_ed25519
-store=$termux/home/.ssh/id_ed25519.passphrase.enc
+keys=()
+for name in id_primary id_legacy id_ecdsa; do
+  [[ -f $termux/home/.ssh/$name ]] && keys+=("$termux/home/.ssh/$name")
+done
+store=$termux/home/.ssh/id_primary.passphrase.enc
 export SSH_AUTH_SOCK=$termux/usr/var/run/ssh-agent.socket
 
 # RSA PKCS#1 v1.5 signatures are deterministic, so this is the same every time.
@@ -30,13 +34,15 @@ secret() {
 }
 
 init() {
-  local pass
+  local pass key
   if ! termux-keystore list | jq -e --arg a "$alias" 'any(.[]; .alias == $a)' >/dev/null; then
     termux-keystore generate "$alias" -a RSA -s 2048 >/dev/null
   fi
-  read -rsp "Passphrase for $key: " pass
+  read -rsp "Passphrase for ${keys[*]##*/}: " pass
   echo
-  ssh-keygen -y -P "$pass" -f "$key" >/dev/null || { echo "Wrong passphrase" >&2; exit 1; }
+  for key in "${keys[@]}"; do
+    ssh-keygen -y -P "$pass" -f "$key" >/dev/null || { echo "Wrong passphrase for $key" >&2; exit 1; }
+  done
   printf '%s' "$pass" |
     SSH_UNLOCK_SECRET=$(secret) openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:SSH_UNLOCK_SECRET -out "$store"
   chmod 600 "$store"
@@ -65,20 +71,34 @@ batch() {
   return 1
 }
 
+# True when the agent holds every key.
+loaded() {
+  local list key
+  list=$(ssh-add -l 2>/dev/null) || return 1
+  for key in "${keys[@]}"; do
+    grep -qF "$(ssh-keygen -lf "$key.pub" | cut -d' ' -f2)" <<<"$list" || return 1
+  done
+}
+
 unlock() {
   local pass
-  ssh-add -l 2>/dev/null | grep -qF "$(ssh-keygen -lf "$key.pub" | cut -d' ' -f2)" && return
+  loaded && return
   # Batch ssh cannot prompt; leave it to fail until an interactive unlock.
   batch && return 1
   if [[ -f $store ]] &&
     termux-fingerprint -t "Unlock ssh key" -d "for one hour" | jq -e '.auth_result == "AUTH_RESULT_SUCCESS"' >/dev/null &&
     pass=$(SSH_UNLOCK_SECRET=$(secret) openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SSH_UNLOCK_SECRET -in "$store"); then
     SSH_UNLOCK_PASS=$pass SSH_ASKPASS=$(realpath "$0") SSH_ASKPASS_REQUIRE=force \
-      ssh-add -t 1h "$key" 2>/dev/null && return
+      ssh-add -t 1h "${keys[@]}" 2>/dev/null && return
   fi
-  ssh-add -t 1h "$key"
+  ssh-add -t 1h "${keys[@]}"
 }
 
+if [[ ${#keys[@]} -eq 0 ]]; then
+  echo "ssh-unlock: no derived keys in $termux/home/.ssh" >&2
+  [[ $# -eq 0 ]] && exit 1
+  exec "$@"
+fi
 if [[ ${1:-} == init ]]; then
   init
   exit

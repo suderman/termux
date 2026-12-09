@@ -332,6 +332,11 @@ Include /data/data/com.termux/files/home/.ssh/hosts.conf
 Host *
   GlobalKnownHostsFile /data/data/com.termux/files/home/.ssh/ssh_known_hosts
   IdentityAgent /data/data/com.termux/files/usr/var/run/ssh-agent.socket
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_primary
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_legacy
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_ecdsa
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_rsa
+  IdentityFile /data/data/com.termux/files/home/.ssh/id_ed25519
   AddKeysToAgent 1h
   StrictHostKeyChecking accept-new
   LogLevel ERROR
@@ -363,9 +368,15 @@ Git, and TRAMP links unlock the same way. `%d` is ssh's home directory, which
 stays Termux's home when Emacs runs ssh. `Include` expands `~` from `$HOME`
 instead, which is the APK's own home there, so the includes use full paths.
 
-`ssh-unlock` adds `~/.ssh/id_ed25519` to the agent for an hour after a
+The phone keeps its own copies of kit's derived user keys, `id_primary`
+(hybrid ML-DSA-44 + Ed25519), `id_legacy` (Ed25519) and `id_ecdsa`, and offers
+them in that order, as kit does. After a seed rotation, copy the new key files
+from kit into `~/.ssh` yourself and run `ssh-unlock init` again. `id_ed25519`
+is the key from the previous seed, kept until no host authorizes it.
+
+`ssh-unlock` adds the derived keys to the agent for an hour after a
 fingerprint, and runs any command given after it. Run `ssh-unlock init` once
-to store the key's passphrase, encrypted with a secret only the hardware
+to store their shared passphrase, encrypted with a secret only the hardware
 keystore key `ssh-unlock` can produce. Without a fingerprint match it asks for
 the passphrase.
 
